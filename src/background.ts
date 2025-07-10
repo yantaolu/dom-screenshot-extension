@@ -5,10 +5,8 @@
 
 // 定义消息类型接口
 interface ScreenshotMessage {
-  action: 'screenshot';
-  x: number;
-  y: number;
-  type: 'snapdom' | 'html2canvas';
+  action: "screenshot";
+  type: "snapdom" | "html2canvas";
 }
 
 // 插件安装时创建右键菜单
@@ -45,9 +43,7 @@ chrome.contextMenus.onClicked.addListener((info: chrome.contextMenus.OnClickData
     if (tab?.id) {
       const message: ScreenshotMessage = {
         action: "screenshot",
-        x: 0, // Chrome contextMenus API 不提供点击坐标
-        y: 0, // Chrome contextMenus API 不提供点击坐标
-        type: info.menuItemId.slice(15) as 'snapdom' | 'html2canvas',
+        type: info.menuItemId.slice(15) as "snapdom" | "html2canvas",
       };
       chrome.tabs.sendMessage(tab.id, message);
     }

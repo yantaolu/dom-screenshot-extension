@@ -8,10 +8,8 @@ import html2canvas from "html2canvas";
 
 // 定义消息类型接口
 interface ScreenshotMessage {
-  action: 'screenshot' | 'test';
-  x?: number;
-  y?: number;
-  type?: 'snapdom' | 'html2canvas';
+  action: "screenshot" | "test";
+  type?: "snapdom" | "html2canvas";
 }
 
 interface ScreenshotResult {
@@ -33,53 +31,98 @@ document.addEventListener(
   true
 );
 
+// 添加全局 Promise 错误处理
+window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+  console.error('未捕获的 Promise 错误:', event.reason);
+  
+  // 检查是否是图片加载错误
+  if (event.reason?.message?.includes('Failed to load image')) {
+    showErrorMessage('图片加载失败，可能包含跨域资源，请跟换另一种截图方式充新尝试');
+    hideLoadingIndicator();
+    event.preventDefault(); // 阻止错误在控制台显示
+  }
+});
+
 /**
  * 监听来自background script的消息
  */
-chrome.runtime.onMessage.addListener((request: ScreenshotMessage, sender: chrome.runtime.MessageSender, sendResponse: (response: ScreenshotResult) => void): boolean => {
-  if (request.action === "screenshot" && request.type) {
-    handleScreenshot(request.type)
-      .then((result) => {
+chrome.runtime.onMessage.addListener(
+  async (
+    request: ScreenshotMessage,
+    sender: chrome.runtime.MessageSender,
+    sendResponse: (response: ScreenshotResult) => void
+  ): Promise<boolean> => {
+    if (request.action === "screenshot" && request.type) {
+      try {
+        const result = await handleScreenshot(request.type);
         sendResponse(result);
-      })
-      .catch((error) => {
-        console.error("截图处理失败:", error);
-        sendResponse({ success: false, error: error.message });
-      });
-    return true; // 保持消息通道开放
+      } catch (e: any) {
+        console.error("截图处理失败:", e);
+        sendResponse({ success: false, error: e.message });
+      }
+      return true; // 保持消息通道开放
+    }
+    return false; // 不处理其他消息
   }
-  return false; // 不处理其他消息
-});
+);
+
+
 
 /**
  * 获取 dataurl
  * @param {"snapdom" | "html2canvas"} type - 截图类型
  * @returns {Promise<string>} 返回图片的 data URL
  */
-async function getImageData(type: 'snapdom' | 'html2canvas'): Promise<string> {
+async function getImageData(type: "snapdom" | "html2canvas"): Promise<string> {
   if (!currentTargetElement) {
     throw new Error("未找到目标元素");
   }
 
-  if (type === "snapdom") {
-    const result = await snapdom(currentTargetElement as HTMLElement, {
-      scale: 2,
-      format: "png",
+  try {
+    if (type === "snapdom") {
+      const result = await snapdom(currentTargetElement as HTMLElement, {
+        scale: 2,
+        format: "png",
+      });
+
+      return await result
+        .toCanvas()
+        .then((canvas: HTMLCanvasElement): string => {
+          return canvas.toDataURL("image/png");
+        })
+        .catch((error: Error) => {
+          throw new Error(`Canvas 转换失败: ${error.message}`);
+        });
+    }
+
+    // html2canvas 错误处理
+    const { width, height } = currentTargetElement.getBoundingClientRect();
+    const canvas = await html2canvas(currentTargetElement as HTMLElement, {
+      width,
+      height,
+      scale: 1,
+      useCORS: true,
+      allowTaint: false, // 改为 false 避免污染
+      logging: false, // 生产环境关闭日志
+      onclone: (clonedDoc: Document) => {
+        // 处理克隆文档中的图片
+        const images = clonedDoc.querySelectorAll("img");
+        images.forEach((img) => {
+          img.onerror = () => {
+            console.warn("图片加载失败:", img.src);
+            img.style.display = "none"; // 隐藏失败的图片
+          };
+        });
+      },
+    }).catch((error: Error) => {
+      throw new Error(`HTML2Canvas 截图失败: ${error.message}`);
     });
-    return result.toCanvas().then((canvas: HTMLCanvasElement): string => {
-      return canvas.toDataURL("image/png");
-    });
+
+    return canvas.toDataURL("image/png");
+  } catch (error) {
+    console.error("截图过程中发生错误:", error);
+    throw error;
   }
-  const { width, height } = currentTargetElement.getBoundingClientRect();
-  const canvas = await html2canvas(currentTargetElement as HTMLElement, {
-    width,
-    height,
-    scale: 1,
-    useCORS: true,
-    allowTaint: true,
-    logging: true,
-  });
-  return canvas.toDataURL("image/png");
 }
 
 /**
