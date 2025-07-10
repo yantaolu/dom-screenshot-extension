@@ -5,9 +5,9 @@ const CopyWebpackPlugin = require('copy-webpack-plugin');
 
 module.exports = {
   entry: {
-    background: './src/background.js',
-    content: './src/content.js',
-    popup: './src/popup.js'
+    background: './src/background.ts',
+    content: './src/content.ts',
+    popup: './src/popup.ts'
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -21,14 +21,22 @@ module.exports = {
         loader: 'vue-loader'
       },
       {
-        test: /\.js$/,
+        test: /\.(js|ts)$/,
         exclude: /node_modules/,
         use: {
           loader: 'babel-loader',
           options: {
-            presets: ['@babel/preset-env']
+            presets: ['@babel/preset-env', '@babel/preset-typescript']
           }
         }
+      },
+      {
+        test: /\.ts$/,
+        loader: 'ts-loader',
+        options: {
+          appendTsSuffixTo: [/\.vue$/]
+        },
+        exclude: /node_modules/
       },
       {
         test: /\.css$/,
@@ -52,7 +60,7 @@ module.exports = {
     })
   ],
   resolve: {
-    extensions: ['.js', '.vue', '.json'],
+    extensions: ['.ts', '.js', '.vue', '.json'],
     alias: {
       '@': path.resolve(__dirname, 'src')
     }

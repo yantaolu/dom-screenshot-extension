@@ -59,65 +59,66 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'PopupApp',
-  data() {
-    return {
-      extensionStatus: '正常运行',
-      isLoading: false
-    };
-  },
-  methods: {
-    /**
-     * 测试截图功能
-     */
-    async testScreenshot() {
-      this.isLoading = true;
-      try {
-        // 获取当前活动标签页
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        
-        // 向content script发送测试消息
-        await chrome.tabs.sendMessage(tab.id, {
-          action: 'test'
-        });
-        
-        // 显示成功消息
-        this.showMessage('功能测试完成！请在网页上右键使用。', 'success');
-      } catch (error) {
-        console.error('测试失败:', error);
-        this.showMessage('测试失败，请确保在网页上使用此插件。', 'error');
-      } finally {
-        this.isLoading = false;
-      }
-    },
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
 
-    /**
-     * 打开帮助页面
-     */
-    openHelp() {
-      chrome.tabs.create({
-        url: 'https://github.com/zumer/snapdom'
-      });
-    },
+// 定义消息接口
+interface TestMessage {
+  action: 'test';
+}
 
-    /**
-     * 显示消息提示
-     * @param {string} message - 消息内容
-     * @param {string} type - 消息类型
-     */
-    showMessage(message, type) {
-      // 这里可以添加消息提示逻辑
-      console.log(`${type}: ${message}`);
+// 响应式数据
+const extensionStatus = ref<string>('正常运行');
+const isLoading = ref<boolean>(false);
+
+/**
+ * 测试截图功能
+ */
+const testScreenshot = async (): Promise<void> => {
+  isLoading.value = true;
+  try {
+    // 获取当前活动标签页
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    
+    if (tab.id) {
+      // 向content script发送测试消息
+      const message: TestMessage = { action: 'test' };
+      await chrome.tabs.sendMessage(tab.id, message);
     }
-  },
-
-  mounted() {
-    // 组件挂载后的初始化逻辑
-    console.log('DOM截图工具已加载');
+    
+    // 显示成功消息
+    showMessage('功能测试完成！请在网页上右键使用。', 'success');
+  } catch (error) {
+    console.error('测试失败:', error);
+    showMessage('测试失败，请确保在网页上使用此插件。', 'error');
+  } finally {
+    isLoading.value = false;
   }
 };
+
+/**
+ * 打开帮助页面
+ */
+const openHelp = (): void => {
+  chrome.tabs.create({
+    url: 'https://github.com/zumer/snapdom'
+  });
+};
+
+/**
+ * 显示消息提示
+ * @param {string} message - 消息内容
+ * @param {string} type - 消息类型
+ */
+const showMessage = (message: string, type: 'success' | 'error'): void => {
+  // 这里可以添加消息提示逻辑
+  console.log(`${type}: ${message}`);
+};
+
+// 组件挂载后的初始化逻辑
+onMounted(() => {
+  console.log('DOM截图工具已加载');
+});
 </script>
 
 <style scoped>

@@ -6,16 +6,29 @@
 import { snapdom } from "@zumer/snapdom";
 import html2canvas from "html2canvas";
 
+// 定义消息类型接口
+interface ScreenshotMessage {
+  action: 'screenshot' | 'test';
+  x?: number;
+  y?: number;
+  type?: 'snapdom' | 'html2canvas';
+}
+
+interface ScreenshotResult {
+  success: boolean;
+  error?: string;
+}
+
 // 当前右键点击的元素
-let currentTargetElement = null;
+let currentTargetElement: Element | null = null;
 
 /**
  * 监听右键点击事件，记录目标元素
  */
 document.addEventListener(
   "contextmenu",
-  (event) => {
-    currentTargetElement = event.target;
+  (event: MouseEvent): void => {
+    currentTargetElement = event.target as Element;
   },
   true
 );
@@ -23,8 +36,8 @@ document.addEventListener(
 /**
  * 监听来自background script的消息
  */
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "screenshot") {
+chrome.runtime.onMessage.addListener((request: ScreenshotMessage, sender: chrome.runtime.MessageSender, sendResponse: (response: ScreenshotResult) => void): boolean => {
+  if (request.action === "screenshot" && request.type) {
     handleScreenshot(request.type)
       .then((result) => {
         sendResponse(result);
@@ -39,21 +52,25 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
 /**
  * 获取 dataurl
- * @param {"snapdom" | "html2canvas"} type
- * @returns
+ * @param {"snapdom" | "html2canvas"} type - 截图类型
+ * @returns {Promise<string>} 返回图片的 data URL
  */
-async function getImageData(type) {
+async function getImageData(type: 'snapdom' | 'html2canvas'): Promise<string> {
+  if (!currentTargetElement) {
+    throw new Error("未找到目标元素");
+  }
+
   if (type === "snapdom") {
-    const result = await snapdom(currentTargetElement, {
+    const result = await snapdom(currentTargetElement as HTMLElement, {
       scale: 2,
       format: "png",
     });
-    return result.toCanvas().then((canvas) => {
+    return result.toCanvas().then((canvas: HTMLCanvasElement): string => {
       return canvas.toDataURL("image/png");
     });
   }
   const { width, height } = currentTargetElement.getBoundingClientRect();
-  const canvas = await html2canvas(currentTargetElement, {
+  const canvas = await html2canvas(currentTargetElement as HTMLElement, {
     width,
     height,
     scale: 1,
@@ -66,10 +83,10 @@ async function getImageData(type) {
 
 /**
  * 处理DOM节点截图
- * @param {"snapdom" | "html2canvas"} type
- * @returns {Promise<Object>} 截图结果
+ * @param {"snapdom" | "html2canvas"} type - 截图类型
+ * @returns {Promise<ScreenshotResult>} 截图结果
  */
-async function handleScreenshot(type) {
+async function handleScreenshot(type: 'snapdom' | 'html2canvas'): Promise<ScreenshotResult> {
   try {
     if (!currentTargetElement) {
       throw new Error("未找到目标元素");
@@ -110,8 +127,10 @@ async function handleScreenshot(type) {
       console.error("复制图片到剪贴板时出错:", error);
       throw error;
     }
+
+    return { success: true };
   } catch (error) {
-    showErrorMessage("截图失败: " + error.message);
+    showErrorMessage("截图失败: " + (error as Error).message);
     hideLoadingIndicator();
     throw error;
   } finally {
@@ -122,7 +141,7 @@ async function handleScreenshot(type) {
 /**
  * 显示加载指示器
  */
-function showLoadingIndicator() {
+function showLoadingIndicator(): void {
   const indicator = document.createElement("div");
   indicator.id = "screenshot-loading";
   indicator.innerHTML = `
@@ -151,7 +170,7 @@ function showLoadingIndicator() {
 /**
  * 隐藏加载指示器
  */
-function hideLoadingIndicator() {
+function hideLoadingIndicator(): void {
   const indicator = document.getElementById("screenshot-loading");
   if (indicator) {
     indicator.remove();
@@ -162,7 +181,7 @@ function hideLoadingIndicator() {
  * 显示成功消息
  * @param {string} message - 成功消息
  */
-function showSuccessMessage(message) {
+function showSuccessMessage(message: string): void {
   showMessage(message, "success");
 }
 
@@ -170,7 +189,7 @@ function showSuccessMessage(message) {
  * 显示错误消息
  * @param {string} message - 错误消息
  */
-function showErrorMessage(message) {
+function showErrorMessage(message: string): void {
   showMessage(message, "error");
 }
 
@@ -179,7 +198,7 @@ function showErrorMessage(message) {
  * @param {string} message - 消息内容
  * @param {string} type - 消息类型 (success|error)
  */
-function showMessage(message, type) {
+function showMessage(message: string, type: 'success' | 'error'): void {
   const messageEl = document.createElement("div");
   messageEl.innerHTML = message;
   messageEl.style.cssText = `

@@ -4,9 +4,11 @@
   "description": "Chrome浏览器插件：右键截图DOM节点并复制到剪贴板",
   "main": "index.js",
   "scripts": {
-    "build": "webpack --mode=production",
+    "build": "npm run type-check && webpack --mode=production",
     "dev": "webpack --mode=development --watch",
-    "serve": "webpack serve --mode=development"
+    "serve": "webpack serve --mode=development",
+    "type-check": "vue-tsc --noEmit",
+    "type-check:watch": "vue-tsc --noEmit --watch"
   },
   "dependencies": {
     "@zumer/snapdom": "^1.0.0",
@@ -17,13 +19,20 @@
   "devDependencies": {
     "@babel/core": "^7.22.0",
     "@babel/preset-env": "^7.22.0",
+    "@babel/preset-typescript": "^7.22.0",
+    "@types/chrome": "^0.0.246",
+    "@types/html2canvas": "^1.0.0",
+    "@types/vue": "^2.0.0",
     "@vue/compiler-sfc": "^3.3.0",
     "babel-loader": "^9.1.0",
     "copy-webpack-plugin": "^11.0.0",
     "css-loader": "^6.8.0",
     "html-webpack-plugin": "^5.5.0",
     "style-loader": "^3.3.0",
+    "ts-loader": "^9.4.0",
+    "typescript": "^5.1.0",
     "vue-loader": "^17.2.0",
+    "vue-tsc": "^1.8.0",
     "webpack": "^5.88.0",
     "webpack-cli": "^5.1.0",
     "webpack-dev-server": "^4.15.0"

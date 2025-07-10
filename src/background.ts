@@ -3,8 +3,16 @@
  * 负责创建右键菜单和处理消息传递
  */
 
+// 定义消息类型接口
+interface ScreenshotMessage {
+  action: 'screenshot';
+  x: number;
+  y: number;
+  type: 'snapdom' | 'html2canvas';
+}
+
 // 插件安装时创建右键菜单
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((): void => {
   // 创建右键菜单项
   chrome.contextMenus.create({
     id: "dom-screenshot",
@@ -28,17 +36,20 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 // 处理右键菜单点击事件
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+chrome.contextMenus.onClicked.addListener((info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): void => {
   if (
     info.menuItemId === "dom-screenshot-snapdom" ||
     info.menuItemId === "dom-screenshot-html2canvas"
   ) {
     // 向content script发送截图消息
-    chrome.tabs.sendMessage(tab.id, {
-      action: "screenshot",
-      x: info.pageX,
-      y: info.pageY,
-      type: info.menuItemId.slice(15),
-    });
+    if (tab?.id) {
+      const message: ScreenshotMessage = {
+        action: "screenshot",
+        x: info.pageX || 0,
+        y: info.pageY || 0,
+        type: info.menuItemId.slice(15) as 'snapdom' | 'html2canvas',
+      };
+      chrome.tabs.sendMessage(tab.id, message);
+    }
   }
 });
