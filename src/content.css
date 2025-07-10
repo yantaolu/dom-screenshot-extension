@@ -1,0 +1,73 @@
+/**
+ * 内容脚本样式文件
+ * 为截图功能的UI元素提供样式
+ */
+
+/* 加载指示器样式 */
+#screenshot-loading {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  background: rgba(0, 0, 0, 0.8) !important;
+  color: white !important;
+  padding: 20px !important;
+  border-radius: 8px !important;
+  z-index: 10000 !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+}
+
+#screenshot-loading .loading-content {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+/* 旋转动画 */
+#screenshot-loading .spinner {
+  width: 20px !important;
+  height: 20px !important;
+  border: 2px solid #ffffff33 !important;
+  border-top: 2px solid #ffffff !important;
+  border-radius: 50% !important;
+  animation: screenshot-spin 1s linear infinite !important;
+}
+
+@keyframes screenshot-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* 消息提示样式 */
+.screenshot-message {
+  position: fixed !important;
+  top: 20px !important;
+  right: 20px !important;
+  padding: 12px 20px !important;
+  border-radius: 6px !important;
+  color: white !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  z-index: 10001 !important;
+  max-width: 300px !important;
+  word-wrap: break-word !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+  transition: opacity 0.3s ease !important;
+}
+
+.screenshot-message.success {
+  background: #4CAF50 !important;
+}
+
+.screenshot-message.error {
+  background: #f44336 !important;
+}
+
+/* 高亮选中的元素 */
+.screenshot-highlight {
+  outline: 2px solid #007bff !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.25) !important;
+}
