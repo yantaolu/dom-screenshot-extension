@@ -6,6 +6,7 @@ specifiers:
   '@babel/preset-typescript': ^7.22.0
   '@types/chrome': ^0.0.246
   '@types/html2canvas': ^1.0.0
+  '@types/node': ^24.0.12
   '@types/vue': ^2.0.0
   '@vue/compiler-sfc': ^3.3.0
   '@zumer/snapdom': ^1.0.0
@@ -37,6 +38,7 @@ devDependencies:
   '@babel/preset-typescript': 7.27.1_@babel+core@7.28.0
   '@types/chrome': 0.0.246
   '@types/html2canvas': 1.0.0
+  '@types/node': 24.0.12
   '@types/vue': 2.0.0_typescript@5.8.3
   '@vue/compiler-sfc': 3.5.17
   babel-loader: 9.2.1_cj3l7vguhkbxzfqsqlpglrbv3y

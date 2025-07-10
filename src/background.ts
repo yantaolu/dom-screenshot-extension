@@ -45,8 +45,8 @@ chrome.contextMenus.onClicked.addListener((info: chrome.contextMenus.OnClickData
     if (tab?.id) {
       const message: ScreenshotMessage = {
         action: "screenshot",
-        x: info.pageX || 0,
-        y: info.pageY || 0,
+        x: 0, // Chrome contextMenus API 不提供点击坐标
+        y: 0, // Chrome contextMenus API 不提供点击坐标
         type: info.menuItemId.slice(15) as 'snapdom' | 'html2canvas',
       };
       chrome.tabs.sendMessage(tab.id, message);

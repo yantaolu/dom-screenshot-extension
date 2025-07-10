@@ -48,6 +48,7 @@ chrome.runtime.onMessage.addListener((request: ScreenshotMessage, sender: chrome
       });
     return true; // 保持消息通道开放
   }
+  return false; // 不处理其他消息
 });
 
 /**
