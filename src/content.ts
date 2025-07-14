@@ -3,7 +3,7 @@
  * 负责DOM节点截图和与页面交互
  */
 
-import { snapdom } from "@zumer/snapdom";
+import {snapdom} from "@zumer/snapdom";
 import html2canvas from "html2canvas";
 
 // 定义消息类型接口
@@ -18,7 +18,7 @@ interface ScreenshotResult {
 }
 
 // 当前右键点击的元素
-let currentTargetElement: Element | null = null;
+let currentTargetElement: HTMLElement;
 
 /**
  * 监听右键点击事件，记录目标元素
@@ -26,20 +26,23 @@ let currentTargetElement: Element | null = null;
 document.addEventListener(
   "contextmenu",
   (event: MouseEvent): void => {
-    currentTargetElement = event.target as Element;
+    currentTargetElement = event.target as HTMLElement;
   },
   true
 );
 
+let rejectSnap: (error: Error) => void;
+
 // 添加全局 Promise 错误处理
 window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
-  console.error('未捕获的 Promise 错误:', event.reason);
-  
-  // 检查是否是图片加载错误
-  if (event.reason?.message?.includes('Failed to load image')) {
-    showErrorMessage('图片加载失败，可能包含跨域资源，请跟换另一种截图方式充新尝试');
-    hideLoadingIndicator();
+  const error = event?.reason?.message as string;
+  // 检查是否是 snap 错误
+  if (error?.includes('[SnapDOM - fetchImage]') || error?.includes('Fetch fallback failed and no proxy provided')) {
+    rejectSnap?.(new Error(error));
     event.preventDefault(); // 阻止错误在控制台显示
+  } else {
+    hideLoadingIndicator();
+    showErrorMessage(error);
   }
 });
 
@@ -52,13 +55,13 @@ chrome.runtime.onMessage.addListener(
     sender: chrome.runtime.MessageSender,
     sendResponse: (response: ScreenshotResult) => void
   ): Promise<boolean> => {
-    if (request.action === "screenshot" && request.type) {
+    if (request.action === "screenshot") {
       try {
-        const result = await handleScreenshot(request.type);
+        const result = await handleScreenshot();
         sendResponse(result);
       } catch (e: any) {
         console.error("截图处理失败:", e);
-        sendResponse({ success: false, error: e.message });
+        sendResponse({success: false, error: e.message});
       }
       return true; // 保持消息通道开放
     }
@@ -66,80 +69,88 @@ chrome.runtime.onMessage.addListener(
   }
 );
 
+const bySnapDom = async () => {
+  const result = await (new Promise((resolve, reject) => {
+    snapdom(currentTargetElement as HTMLElement, {
+      scale: 2,
+      format: "png",
+      backgroundColor: '#ffffff',
+    }).then(resolve, reject);
+    rejectSnap = reject;
+  }) as ReturnType<typeof snapdom>);
+
+  return await result
+    .toCanvas()
+    .then((canvas: HTMLCanvasElement): string => {
+      return canvas.toDataURL("image/png");
+    })
+    .catch((error: Error) => {
+      throw new Error(`Canvas 转换失败: ${error.message}`);
+    });
+}
+
+const btHtml2Canvas = async () => {
+  // 降级使用 html2canvas
+  const {width, height} = currentTargetElement.getBoundingClientRect();
+  const canvas = await html2canvas(currentTargetElement, {
+    width,
+    height,
+    scale: 1,
+    useCORS: true,
+    allowTaint: false, // 改为 false 避免污染
+    logging: false, // 生产环境关闭日志
+    backgroundColor: '#ffffff',
+    onclone: (clonedDoc: Document) => {
+      // 处理克隆文档中的图片
+      const images = clonedDoc.querySelectorAll("img");
+      images.forEach((img) => {
+        img.onerror = () => {
+          console.warn("图片加载失败:", img.src);
+          img.style.display = "none"; // 隐藏失败的图片
+        };
+      });
+    },
+  }).catch((error: Error) => {
+    throw new Error(`HTML2Canvas 截图失败: ${error.message}`);
+  });
+
+  return canvas.toDataURL("image/png");
+}
 
 
 /**
  * 获取 dataurl
- * @param {"snapdom" | "html2canvas"} type - 截图类型
  * @returns {Promise<string>} 返回图片的 data URL
  */
-async function getImageData(type: "snapdom" | "html2canvas"): Promise<string> {
+async function getImageData(): Promise<string> {
   if (!currentTargetElement) {
     throw new Error("未找到目标元素");
   }
-
+  // 默认使用 snapdom 截图
   try {
-    if (type === "snapdom") {
-      const result = await snapdom(currentTargetElement as HTMLElement, {
-        scale: 2,
-        format: "png",
-      });
-
-      return await result
-        .toCanvas()
-        .then((canvas: HTMLCanvasElement): string => {
-          return canvas.toDataURL("image/png");
-        })
-        .catch((error: Error) => {
-          throw new Error(`Canvas 转换失败: ${error.message}`);
-        });
-    }
-
-    // html2canvas 错误处理
-    const { width, height } = currentTargetElement.getBoundingClientRect();
-    const canvas = await html2canvas(currentTargetElement as HTMLElement, {
-      width,
-      height,
-      scale: 1,
-      useCORS: true,
-      allowTaint: false, // 改为 false 避免污染
-      logging: false, // 生产环境关闭日志
-      onclone: (clonedDoc: Document) => {
-        // 处理克隆文档中的图片
-        const images = clonedDoc.querySelectorAll("img");
-        images.forEach((img) => {
-          img.onerror = () => {
-            console.warn("图片加载失败:", img.src);
-            img.style.display = "none"; // 隐藏失败的图片
-          };
-        });
-      },
-    }).catch((error: Error) => {
-      throw new Error(`HTML2Canvas 截图失败: ${error.message}`);
-    });
-
-    return canvas.toDataURL("image/png");
+    return await bySnapDom();
   } catch (error) {
-    console.error("截图过程中发生错误:", error);
-    throw error;
+    return await btHtml2Canvas();
+  } finally {
+    rejectSnap = () => void 0;
   }
 }
 
 /**
  * 处理DOM节点截图
- * @param {"snapdom" | "html2canvas"} type - 截图类型
  * @returns {Promise<ScreenshotResult>} 截图结果
  */
-async function handleScreenshot(type: 'snapdom' | 'html2canvas'): Promise<ScreenshotResult> {
+async function handleScreenshot(): Promise<ScreenshotResult> {
   try {
     if (!currentTargetElement) {
-      throw new Error("未找到目标元素");
+      showErrorMessage("未找到目标元素");
+      return {success: false, error: '未找到目标元素'};
     }
 
     // 显示加载提示
     showLoadingIndicator();
 
-    const imageData = await getImageData(type);
+    const imageData = await getImageData();
 
     try {
       // 将base64转换为blob
@@ -149,7 +160,7 @@ async function handleScreenshot(type: 'snapdom' | 'html2canvas'): Promise<Screen
       try {
         if (document.hasFocus()) {
           // 创建ClipboardItem并写入剪贴板
-          const clipboardItem = new ClipboardItem({ [blob.type]: blob });
+          const clipboardItem = new ClipboardItem({[blob.type]: blob});
 
           await navigator.clipboard.write([clipboardItem]);
 
@@ -172,9 +183,9 @@ async function handleScreenshot(type: 'snapdom' | 'html2canvas'): Promise<Screen
       throw error;
     }
 
-    return { success: true };
+    return {success: true};
   } catch (error) {
-    showErrorMessage("截图失败: " + (error as Error).message);
+    showErrorMessage("截图失败: " + (error as Error)?.message);
     hideLoadingIndicator();
     throw error;
   } finally {

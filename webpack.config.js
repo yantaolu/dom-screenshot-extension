@@ -1,7 +1,8 @@
 const path = require('path');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
-const { VueLoaderPlugin } = require('vue-loader');
+const {VueLoaderPlugin} = require('vue-loader');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
+const TerserPlugin = require("terser-webpack-plugin");
 
 module.exports = {
   entry: {
@@ -54,9 +55,9 @@ module.exports = {
     }),
     new CopyWebpackPlugin({
       patterns: [
-        { from: 'manifest.json', to: 'manifest.json' },
-        { from: 'icons', to: '.' },
-        { from: 'src/content.css', to: 'content.css' }
+        {from: 'manifest.json', to: 'manifest.json'},
+        {from: 'icons', to: '.'},
+        {from: 'src/content.css', to: 'content.css'}
       ]
     })
   ],
@@ -67,5 +68,13 @@ module.exports = {
     }
   },
   mode: 'development',
-  devtool: 'source-map'
+  devtool: 'source-map',
+  optimization: {
+    minimize: true,
+    minimizer: [new TerserPlugin({
+      terserOptions: {
+        compress: {drop_console: true}
+      }
+    })]
+  }
 };

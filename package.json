@@ -11,7 +11,7 @@
     "type-check:watch": "tsc --noEmit --watch"
   },
   "dependencies": {
-    "@zumer/snapdom": "^1.0.0",
+    "@zumer/snapdom": "^1.9.3",
     "copy-to-clipboard": "^3.3.3",
     "html2canvas": "^1.4.1",
     "vue": "^3.3.0"
@@ -30,6 +30,7 @@
     "css-loader": "^6.8.0",
     "html-webpack-plugin": "^5.5.0",
     "style-loader": "^3.3.0",
+    "terser-webpack-plugin": "^5.3.14",
     "ts-loader": "^9.4.0",
     "typescript": "^5.1.0",
     "vue-loader": "^17.2.0",

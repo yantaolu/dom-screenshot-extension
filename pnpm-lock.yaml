@@ -9,7 +9,7 @@ specifiers:
   '@types/node': ^24.0.12
   '@types/vue': ^2.0.0
   '@vue/compiler-sfc': ^3.3.0
-  '@zumer/snapdom': ^1.0.0
+  '@zumer/snapdom': ^1.9.3
   babel-loader: ^9.1.0
   copy-to-clipboard: ^3.3.3
   copy-webpack-plugin: ^11.0.0
@@ -17,6 +17,7 @@ specifiers:
   html-webpack-plugin: ^5.5.0
   html2canvas: ^1.4.1
   style-loader: ^3.3.0
+  terser-webpack-plugin: ^5.3.14
   ts-loader: ^9.4.0
   typescript: ^5.1.0
   vue: ^3.3.0
@@ -27,7 +28,7 @@ specifiers:
   webpack-dev-server: ^4.15.0
 
 dependencies:
-  '@zumer/snapdom': 1.8.0
+  '@zumer/snapdom': 1.9.5
   copy-to-clipboard: 3.3.3
   html2canvas: 1.4.1
   vue: 3.5.17_typescript@5.8.3
@@ -46,6 +47,7 @@ devDependencies:
   css-loader: 6.11.0_webpack@5.100.0
   html-webpack-plugin: 5.6.3_webpack@5.100.0
   style-loader: 3.3.4_webpack@5.100.0
+  terser-webpack-plugin: 5.3.14_webpack@5.100.0
   ts-loader: 9.5.2_jor3a7lm6byq5sqnuqd55lscyi
   typescript: 5.8.3
   vue-loader: 17.4.2_mv4grtzobw5i2usgvcoes653ma
@@ -1668,8 +1670,8 @@ packages:
     resolution: {integrity: sha512-NuHqBY1PB/D8xU6s/thBgOAiAP7HOYDQ32+BFZILJ8ivkUkAHQnWfn6WhL79Owj1qmUnoN/YPhktdIoucipkAQ==}
     dev: true
 
-  /@zumer/snapdom/1.8.0:
-    resolution: {integrity: sha512-+xjVImca5k/nUxh0yUcdwcRzLFwSzNwzEfzerlUIC8IOnW+ikengvZuSODUXdOi+T7xuLgpj0HTXf+cRjWW/0w==}
+  /@zumer/snapdom/1.9.5:
+    resolution: {integrity: sha512-p+9C86evbQceSlDBhRA2+BJSotBPO7YFh6b7LeUDPowt/iAx5kzZomO3Fme7mYqfpn990TDKFHn0XascDvUODw==}
     dev: false
 
   /accepts/1.3.8:
