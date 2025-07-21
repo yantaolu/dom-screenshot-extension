@@ -5,11 +5,12 @@
 
 import {snapdom} from "@zumer/snapdom";
 import html2canvas from "html2canvas";
+import copy from "copy-to-clipboard";
 
 // 定义消息类型接口
 interface ScreenshotMessage {
   action: "screenshot" | "test";
-  type?: "snapdom" | "html2canvas";
+  type?: "base64" | "png";
 }
 
 interface ScreenshotResult {
@@ -55,9 +56,9 @@ chrome.runtime.onMessage.addListener(
     sender: chrome.runtime.MessageSender,
     sendResponse: (response: ScreenshotResult) => void
   ): Promise<boolean> => {
-    if (request.action === "screenshot") {
+    if (request.action === "screenshot" && request.type) {
       try {
-        const result = await handleScreenshot();
+        const result = await handleScreenshot(request.type);
         sendResponse(result);
       } catch (e: any) {
         console.error("截图处理失败:", e);
@@ -74,7 +75,7 @@ const bySnapDom = async () => {
     snapdom(currentTargetElement as HTMLElement, {
       scale: 2,
       format: "png",
-      backgroundColor: '#ffffff',
+      // backgroundColor: '#ffffff',
     }).then(resolve, reject);
     rejectSnap = reject;
   }) as ReturnType<typeof snapdom>);
@@ -99,7 +100,7 @@ const btHtml2Canvas = async () => {
     useCORS: true,
     allowTaint: false, // 改为 false 避免污染
     logging: false, // 生产环境关闭日志
-    backgroundColor: '#ffffff',
+    // backgroundColor: '#ffffff',
     onclone: (clonedDoc: Document) => {
       // 处理克隆文档中的图片
       const images = clonedDoc.querySelectorAll("img");
@@ -122,7 +123,7 @@ const btHtml2Canvas = async () => {
  * 获取 dataurl
  * @returns {Promise<string>} 返回图片的 data URL
  */
-async function getImageData(): Promise<string> {
+async function getImageDataURL(): Promise<string> {
   if (!currentTargetElement) {
     throw new Error("未找到目标元素");
   }
@@ -140,21 +141,26 @@ async function getImageData(): Promise<string> {
  * 处理DOM节点截图
  * @returns {Promise<ScreenshotResult>} 截图结果
  */
-async function handleScreenshot(): Promise<ScreenshotResult> {
+async function handleScreenshot(type: 'png' | 'base64'): Promise<ScreenshotResult> {
   try {
     if (!currentTargetElement) {
       showErrorMessage("未找到目标元素");
       return {success: false, error: '未找到目标元素'};
     }
-
     // 显示加载提示
     showLoadingIndicator();
 
-    const imageData = await getImageData();
-
     try {
+      const dataURL = await getImageDataURL();
+
+      if (type === 'base64') {
+        copy(dataURL);
+        showSuccessMessage("图片链接已成功复制到剪贴板");
+        return {success: true};
+      }
+
       // 将base64转换为blob
-      const response = await fetch(imageData);
+      const response = await fetch(dataURL);
       const blob = await response.blob();
 
       try {
@@ -176,7 +182,7 @@ async function handleScreenshot(): Promise<ScreenshotResult> {
         }
       } catch (e) {
         console.error(e);
-        window.open(imageData);
+        window.open(dataURL);
       }
     } catch (error) {
       console.error("复制图片到剪贴板时出错:", error);
