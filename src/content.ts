@@ -2,15 +2,14 @@
  * Chrome插件内容脚本
  * 负责DOM节点截图和与页面交互
  */
-
-import {snapdom} from "@zumer/snapdom";
-import html2canvas from "html2canvas";
-import copy from "copy-to-clipboard";
+import { snapdom } from '@zumer/snapdom';
+import html2canvas from 'html2canvas';
+import copy from 'copy-to-clipboard';
 
 // 定义消息类型接口
 interface ScreenshotMessage {
-  action: "screenshot" | "test";
-  type?: "base64" | "png";
+  action: 'screenshot' | 'test';
+  type?: 'base64' | 'png';
 }
 
 interface ScreenshotResult {
@@ -18,16 +17,88 @@ interface ScreenshotResult {
   error?: string;
 }
 
+const sleep = async (time = 300) => new Promise(resolve => setTimeout(resolve, time));
+
 // 当前右键点击的元素
 let currentTargetElement: HTMLElement;
+
+let rollback: () => void = () => void 0;
+
+const locationHtmlElement = (element: HTMLElement, position: { x: number; y: number }): void => {
+  rollback?.();
+  // 回调列表
+  const callbacks: Array<() => void> = [];
+
+  currentTargetElement = element;
+
+  // 增加节点标记
+  element.classList.add('screenshot-extension-focus-target');
+  callbacks.push(() => {
+    element.classList.remove('screenshot-extension-focus-target');
+  });
+
+  const { x, y } = position;
+
+  // 右键菜单
+  const ctx = document.createElement('div');
+  ctx.className = 'screenshot-ctx-menu';
+  ctx.style.cssText = `top: ${y}px; left: ${x}px;`;
+
+  // 上级节点
+  const prev = document.createElement('div');
+  prev.innerHTML = `上一级`;
+  prev.addEventListener('click', () => {
+    locationHtmlElement((currentTargetElement.parentElement as HTMLElement) || document.body, {
+      x: Math.max(0, position.x - 5),
+      y: Math.max(0, position.y - 5),
+    });
+  });
+  ctx.appendChild(prev);
+
+  // 截图
+  const capture = document.createElement('div');
+
+  capture.innerHTML = `截图`;
+  capture.addEventListener('click', async () => {
+    try {
+      rollback?.();
+      await sleep();
+      await handleScreenshot('png');
+    } catch (e: any) {
+      console.error('截图处理失败:', e);
+    }
+  });
+  ctx.appendChild(capture);
+
+  // 标记
+  document.body.appendChild(ctx);
+  callbacks.push(() => ctx.remove());
+
+  rollback = () => callbacks.forEach(cb => cb());
+};
 
 /**
  * 监听右键点击事件，记录目标元素
  */
 document.addEventListener(
-  "contextmenu",
+  'contextmenu',
   (event: MouseEvent): void => {
-    currentTargetElement = event.target as HTMLElement;
+    if (event.metaKey || event.ctrlKey) {
+      locationHtmlElement(event.target as HTMLElement, { x: event.clientX, y: event.clientY });
+      event.preventDefault();
+      event.stopPropagation();
+    } else {
+      rollback?.();
+      currentTargetElement = event.target as HTMLElement;
+    }
+  },
+  true
+);
+
+document.addEventListener(
+  'click',
+  () => {
+    rollback?.();
   },
   true
 );
@@ -51,18 +122,14 @@ window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => 
  * 监听来自background script的消息
  */
 chrome.runtime.onMessage.addListener(
-  async (
-    request: ScreenshotMessage,
-    sender: chrome.runtime.MessageSender,
-    sendResponse: (response: ScreenshotResult) => void
-  ): Promise<boolean> => {
-    if (request.action === "screenshot" && request.type) {
+  async (request: ScreenshotMessage, sender: chrome.runtime.MessageSender, sendResponse: (response: ScreenshotResult) => void): Promise<boolean> => {
+    if (request.action === 'screenshot' && request.type) {
       try {
         const result = await handleScreenshot(request.type);
         sendResponse(result);
       } catch (e: any) {
-        console.error("截图处理失败:", e);
-        sendResponse({success: false, error: e.message});
+        console.error('截图处理失败:', e);
+        sendResponse({ success: false, error: e.message });
       }
       return true; // 保持消息通道开放
     }
@@ -74,7 +141,7 @@ const bySnapDom = async () => {
   const result = await (new Promise((resolve, reject) => {
     snapdom(currentTargetElement as HTMLElement, {
       scale: 2,
-      format: "png",
+      format: 'png',
       // backgroundColor: '#ffffff',
     }).then(resolve, reject);
     rejectSnap = reject;
@@ -83,16 +150,16 @@ const bySnapDom = async () => {
   return await result
     .toCanvas()
     .then((canvas: HTMLCanvasElement): string => {
-      return canvas.toDataURL("image/png");
+      return canvas.toDataURL('image/png');
     })
     .catch((error: Error) => {
       throw new Error(`Canvas 转换失败: ${error.message}`);
     });
-}
+};
 
 const btHtml2Canvas = async () => {
   // 降级使用 html2canvas
-  const {width, height} = currentTargetElement.getBoundingClientRect();
+  const { width, height } = currentTargetElement.getBoundingClientRect();
   const canvas = await html2canvas(currentTargetElement, {
     width,
     height,
@@ -103,11 +170,11 @@ const btHtml2Canvas = async () => {
     // backgroundColor: '#ffffff',
     onclone: (clonedDoc: Document) => {
       // 处理克隆文档中的图片
-      const images = clonedDoc.querySelectorAll("img");
-      images.forEach((img) => {
+      const images = clonedDoc.querySelectorAll('img');
+      images.forEach(img => {
         img.onerror = () => {
-          console.warn("图片加载失败:", img.src);
-          img.style.display = "none"; // 隐藏失败的图片
+          console.warn('图片加载失败:', img.src);
+          img.style.display = 'none'; // 隐藏失败的图片
         };
       });
     },
@@ -115,9 +182,8 @@ const btHtml2Canvas = async () => {
     throw new Error(`HTML2Canvas 截图失败: ${error.message}`);
   });
 
-  return canvas.toDataURL("image/png");
-}
-
+  return canvas.toDataURL('image/png');
+};
 
 /**
  * 获取 dataurl
@@ -125,7 +191,7 @@ const btHtml2Canvas = async () => {
  */
 async function getImageDataURL(): Promise<string> {
   if (!currentTargetElement) {
-    throw new Error("未找到目标元素");
+    throw new Error('未找到目标元素');
   }
   // 默认使用 snapdom 截图
   try {
@@ -144,19 +210,20 @@ async function getImageDataURL(): Promise<string> {
 async function handleScreenshot(type: 'png' | 'base64'): Promise<ScreenshotResult> {
   try {
     if (!currentTargetElement) {
-      showErrorMessage("未找到目标元素");
-      return {success: false, error: '未找到目标元素'};
+      showErrorMessage('未找到目标元素');
+      return { success: false, error: '未找到目标元素' };
     }
     // 显示加载提示
     showLoadingIndicator();
+    await sleep();
 
     try {
       const dataURL = await getImageDataURL();
 
       if (type === 'base64') {
         copy(dataURL);
-        showSuccessMessage("图片链接已成功复制到剪贴板");
-        return {success: true};
+        showSuccessMessage('图片链接已成功复制到剪贴板');
+        return { success: true };
       }
 
       // 将base64转换为blob
@@ -166,32 +233,32 @@ async function handleScreenshot(type: 'png' | 'base64'): Promise<ScreenshotResul
       try {
         if (document.hasFocus()) {
           // 创建ClipboardItem并写入剪贴板
-          const clipboardItem = new ClipboardItem({[blob.type]: blob});
+          const clipboardItem = new ClipboardItem({ [blob.type]: blob });
 
           await navigator.clipboard.write([clipboardItem]);
 
-          showSuccessMessage("图片已成功复制到剪贴板");
+          showSuccessMessage('图片已成功复制到剪贴板');
         } else {
           const url = URL.createObjectURL(blob);
-          const link = document.createElement("a");
+          const link = document.createElement('a');
           link.href = url;
-          link.download = decodeURIComponent("dom-screenshot.png");
+          link.download = decodeURIComponent('dom-screenshot.png');
           link.click();
           URL.revokeObjectURL(url);
-          showSuccessMessage("图片已保存");
+          showSuccessMessage('图片已保存');
         }
       } catch (e) {
         console.error(e);
         window.open(dataURL);
       }
     } catch (error) {
-      console.error("复制图片到剪贴板时出错:", error);
+      console.error('复制图片到剪贴板时出错:', error);
       throw error;
     }
 
-    return {success: true};
+    return { success: true };
   } catch (error) {
-    showErrorMessage("截图失败: " + (error as Error)?.message);
+    showErrorMessage('截图失败: ' + (error as Error)?.message);
     hideLoadingIndicator();
     throw error;
   } finally {
@@ -203,8 +270,8 @@ async function handleScreenshot(type: 'png' | 'base64'): Promise<ScreenshotResul
  * 显示加载指示器
  */
 function showLoadingIndicator(): void {
-  const indicator = document.createElement("div");
-  indicator.id = "screenshot-loading";
+  const indicator = document.createElement('div');
+  indicator.id = 'screenshot-loading';
   indicator.innerHTML = `
     <div class="loading-content">
       <div class="spinner"></div>
@@ -232,7 +299,7 @@ function showLoadingIndicator(): void {
  * 隐藏加载指示器
  */
 function hideLoadingIndicator(): void {
-  const indicator = document.getElementById("screenshot-loading");
+  const indicator = document.getElementById('screenshot-loading');
   if (indicator) {
     indicator.remove();
   }
@@ -243,7 +310,7 @@ function hideLoadingIndicator(): void {
  * @param {string} message - 成功消息
  */
 function showSuccessMessage(message: string): void {
-  showMessage(message, "success");
+  showMessage(message, 'success');
 }
 
 /**
@@ -251,7 +318,7 @@ function showSuccessMessage(message: string): void {
  * @param {string} message - 错误消息
  */
 function showErrorMessage(message: string): void {
-  showMessage(message, "error");
+  showMessage(message, 'error');
 }
 
 /**
@@ -260,7 +327,7 @@ function showErrorMessage(message: string): void {
  * @param {string} type - 消息类型 (success|error)
  */
 function showMessage(message: string, type: 'success' | 'error'): void {
-  const messageEl = document.createElement("div");
+  const messageEl = document.createElement('div');
   messageEl.innerHTML = message;
   messageEl.style.cssText = `
     position: fixed;
@@ -274,7 +341,7 @@ function showMessage(message: string, type: 'success' | 'error'): void {
     z-index: 10001;
     max-width: 300px;
     word-wrap: break-word;
-    background: ${type === "success" ? "#4CAF50" : "#f44336"};
+    background: ${type === 'success' ? '#4CAF50' : '#f44336'};
     box-shadow: 0 2px 8px rgba(0,0,0,0.2);
   `;
 
